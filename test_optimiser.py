@@ -72,7 +72,6 @@ DATASETS = {
                       16.5, 18.0, 19.5, 18.0, 24.0, 24.0, 22.0, 20.0, 22.0],
         },
       "phuket": {
-
         "label": "ภูเก็ต",
         "n_hotels": 5,   # index 0-4 = ที่พัก, 5-19 = สถานที่ท่องเที่ยว 15 แห่ง
         "names": [
@@ -97,7 +96,6 @@ DATASETS = {
             (7.7766, 98.3056), (8.1135, 98.3023), (7.7453, 98.3746),
             (7.8961, 98.3526), (8.0268, 98.3338), (7.7981, 98.2925),
         ],
-
         "score": [0, 0, 0, 0, 0,
                   10, 9, 9, 9, 9, 9, 9, 9, 9,
                   9, 8, 9, 9, 9, 8],
@@ -114,6 +112,7 @@ DATASETS = {
                   18.0, 22.0, 17.0, 18.0, 24.0, 24.0, 18.0, 24.0, 24.0,
                   24.0, 18.0, 16.5, 22.0, 19.0, 18.0],
     },
+
 }
 
 # ภูเก็ต + สนามบิน: ใช้ชุด phuket เดิม แล้วต่อท้ายด้วยสนามบิน 2 โหนด (index 20 = ขาไป, 21 = ขากลับ)
@@ -134,6 +133,7 @@ DATASETS["phuket_airport"] = {
     "close": _p["close"] + [24.0, 24.0],
 }
 
+
 def build_places(ds):
     hotel_indices = list(range(ds["n_hotels"]))                                   # ที่พักมาก่อน
     attraction_indices = list(range(ds["n_hotels"], len(ds["names"])))           # ที่เหลือคือสถานที่เที่ยว
@@ -146,7 +146,11 @@ def build_places(ds):
     } for i in attraction_indices]
     return hotels, attractions
 
-# --- เลือกกรณีทดสอบ ---
+
+# ============================================================
+# 4 กรณีทดสอบ (เลือกจากเมนู ไม่ต้องคอมเมนต์โค้ด)
+# แต่ละกรณีระบุ: ชุดข้อมูล (data), จุดเริ่ม/จุดจบ (เลข index ใน names), จำนวนวัน
+# ============================================================
 CASES = {
     "1) เที่ยววันเดียว: เริ่ม-จบที่พักเดียวกัน (บ้าน) — กรุงเทพฯ": {
         "data": "bkk", "start": 0, "end": 0, "days": 1,
@@ -165,16 +169,8 @@ CASES = {
     },
 }
 
-print("เลือกกรณีทดสอบ:")
-for k, v in CASES.items():
-    print(f"  {k}) {v['desc']}")
-
-choice = input("ป้อนเลข 1-4: ").strip()
-if choice not in CASES:
-    print("เลือกไม่ถูกต้อง ใช้กรณีที่ 1 แทน")
-    choice = "1"
-
-case = CASES[choice]
+case_name = st.selectbox("เลือกกรณีทดสอบ", list(CASES.keys()))
+case = CASES[case_name]
 ds = DATASETS[case["data"]]
 BUDGET = ds.get("budget", BUDGET)   # ใช้งบของชุดข้อมูล (ถ้ามี)
 potential_hotels, potential_attractions = build_places(ds)
@@ -182,6 +178,7 @@ potential_hotels, potential_attractions = build_places(ds)
 start_point = ds["names"][case["start"]]
 end_point = ds["names"][case["end"]]
 trip_days = case["days"]
+st.caption(f"พื้นที่: **{ds['label']}** | เริ่มที่: **{start_point}** → จบที่: **{end_point}** ({trip_days} วัน)")
 
 # ============================================================
 # ส่วนแสดงผล Streamlit
@@ -197,53 +194,14 @@ if st.button("ประมวลผลเส้นทาง"):
             max_daily_hours=8,
             is_daily_limit_flexible=False,
             budget=BUDGET,
+            # [เก่า] objective_weights={"distance_weight": 0.7, "time_balance_weight": 0.3}
+            #        (ใช้ได้เฉพาะ optimiser.py ที่เปิดพารามิเตอร์ objective_weights ใน solve_itinerary — ตอนนี้คอมเมนต์ไว้ในไฟล์รวมแล้ว)
         )
 
-# --- เรียกโมเดล ---
-itineraries = solve_itinerary(
-    potential_hotels=potential_hotels,
-    potential_attractions=potential_attractions,
-    start_point_name=start_point,
-    end_point_name=end_point,
-    trip_duration_days=trip_days,
-    max_daily_hours=12,
-    is_daily_limit_flexible=True,
-    budget=3000,
-    objective_weights={"distance_weight": 0.7, "time_balance_weight": 0.3}
-)
-
-# --- แสดงผล ---
-if not itineraries:
-    print("❌ ไม่สามารถจัดเส้นทางได้")
-else:
-    plan = itineraries[0]
-    if not plan["daily_routes"]:
-        print("⚠️ ไม่พบคำตอบที่เป็นไปได้")
+    if not itineraries:
+        st.error("เกิดข้อผิดพลาด: ไม่สามารถจัดเส้นทางได้ หรือ API มีปัญหา")
     else:
-        print(f"✅ สำเร็จ! ระยะทางรวม: {plan['total_distance']} กม.\n")
-        
-        day_costs = plan.get("daily_costs", [])
-        fuel_total = plan["fuel_cost"]
-        entry_total = plan["entry_cost"]
-        used = plan["total_cost"]
-        
-        print(f"ค่าใช้จ่ายรวม: {used:,.0f} บาท (งบ {BUDGET:,.0f})")
-        print(f"  ค่าน้ำมัน: {fuel_total:,.0f} บาท")
-        print(f"  ค่าเข้าชม: {entry_total:,.0f} บาท")
-        print(f"  คงเหลือ: {BUDGET - used:,.0f} บาท\n")
-        
-        print("--- แผนการเดินทางรายวัน ---")
-        for k, route in enumerate(plan["daily_routes"]):
-            cost_info = ""
-            if k < len(day_costs):
-                c = day_costs[k]
-                cost_info = f"  | ใช้ {c['total']:,.0f} บาท"
-            print(f"\nวันที่ {k+1} {cost_info}")
-            for place in route:
-                if isinstance(place, dict):
-                    print(f"  - {place['name']}")
-                else:
-                    print(f"  - {place}")
+        plan = itineraries[0]
 
         if not plan["daily_routes"]:
             st.warning("โมเดลไม่พบคำตอบที่เป็นไปได้ (infeasible) ดูรายละเอียดใน terminal")

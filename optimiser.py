@@ -19,6 +19,7 @@ def solve_itinerary(
     is_daily_limit_flexible: bool,
     budget: int,
     time_limit: int = 120,      # เวลาคำนวณสูงสุด (วินาที) ถ้าหมดเวลาจะใช้คำตอบที่ดีที่สุดที่หาได้
+    # [เก่า] objective_weights: dict = None,   # เวอร์ชันเก่าบังคับส่งพารามิเตอร์นี้ (ตอนนี้ไม่ได้ถูกใช้ใน objective) — ถ้าเปิดใช้ ต้องเปิดบรรทัดตัวอย่างและบรรทัดตอนเรียกด้านล่างพร้อมกัน
     ) -> list[dict]:
 
     """
@@ -643,7 +644,11 @@ potential_attractions = [
 trip_duration_days = 1
 budget = 3000
 max_daily_hours = 5
-is_daily_limit_flexible = True
+is_daily_limit_flexible = False
+# [เก่า] objective_weights = {
+# [เก่า]     "distance_weight": 0.7,
+# [เก่า]     "time_balance_weight": 0.3
+# [เก่า] }
 
 
 # เรียกฟังก์ชันทดสอบ
@@ -655,6 +660,7 @@ itineraries = solve_itinerary(
     trip_duration_days=trip_duration_days,
     max_daily_hours=max_daily_hours,
     is_daily_limit_flexible=is_daily_limit_flexible,
+    # [เก่า] objective_weights=objective_weights,
     budget=budget
 )
 
